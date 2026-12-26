@@ -1,0 +1,1180 @@
+
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LEVEL UP | لوحة التحكم</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090909;color:#fff;font-family:Arial,sans-serif;padding:20px}
+main{max-width:850px;margin:auto}
+h1{color:#ff3030}
+.card{background:#171717;border:1px solid #333;border-radius:14px;padding:18px;margin:15px 0}
+input,textarea,select,button{width:100%;padding:13px;margin:7px 0;border-radius:8px;border:1px solid #444;font-size:16px}
+input,textarea,select{background:#222;color:white}
+button{background:#d71920;color:white;font-weight:bold;border:0;cursor:pointer}
+.secondary{background:#333}
+.product{border-bottom:1px solid #444;padding:16px 0}
+small{color:#bbb}
+.discount-box{background:#202020;border:1px solid #444;border-radius:10px;padding:12px;margin-top:12px}
+.discount-box h3{margin:5px 0 10px;color:#ff5555}
+.discount-box label{display:block;margin-top:8px;color:#ddd}
+.discount-status{color:#ffb347;font-size:13px}
+ 
+/* LEVEL UP - Horizontal Products Grid */
+#products {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+#products .product {
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid #383838;
+  border-radius: 12px;
+  padding: 12px;
+  background: #151515;
+  overflow-wrap: anywhere;
+}
+
+#products .product button {
+  max-width: 100%;
+  margin: 4px 2px;
+}
+#orders {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+#orders .card {
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+#orders pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-align: right;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.8;
+} 
+</style>
+</head>
+<body>
+<main>
+<h1>LEVEL UP — لوحة التحكم</h1>
+<div id="status">جاري الاتصال...</div>
+
+<section class="card" id="login">
+<h2>تسجيل دخول صاحب المتجر</h2>
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+<button onclick="login()">دخول</button>
+</section>
+
+<div id="dashboard" hidden>
+ <section class="card" id="ordersSection">
+  <h2>📦 إدارة الطلبات</h2>
+  <button type="button" id="enableOrderNotifications" style="background:linear-gradient(110deg,#713cff,#16cfee)">
+    🔔 تفعيل إشعارات الطلبات
+  </button>
+  <div id="notificationStatus" style="color:#aaa;font-size:13px;margin:5px 0">
+    الإشعارات غير مفعّلة
+  </div>
+  <button class="secondary" onclick="loadOrders()">
+    🔄 تحديث الطلبات
+  </button>
+  <button onclick="deleteAllOrders()" style="background:#8b0000">
+  🗑️ حذف جميع الطلبات
+  </button>
+  <div id="orders">جاري تحميل الطلبات...</div>
+ </section>
+<section class="card">
+<h2>إضافة لعبة أو منتج</h2>
+<input id="name" placeholder="اسم اللعبة أو المنتج">
+<textarea id="description" placeholder="وصف المنتج"></textarea>
+<label>رابط فيديو YouTube — اختياري</label>
+<input id="videoUrl" type="url" placeholder="https://www.youtube.com/watch?v=XXXXXXXXXXX">
+<input id="price" type="number" step="0.01" placeholder="السعر بالدينار">
+<input id="category" list="categoryOptions" placeholder="اختر التصنيف أو اكتبه">
+<datalist id="categoryOptions">
+<option value="Xbox Games">
+<option value="Xbox Shared">
+<option value="Game Pass">
+<option value="PlayStation Plus">
+<option value="Entertainment - عالم الترفيه">
+<option value="Gift Cards">
+</datalist>
+<select id="type">
+<option value="shared_account">حساب مشترك</option>
+<option value="personal_account">حساب شخصي</option>
+<option value="subscription">اشتراك</option>
+<option value="psplus">اشتراك PlayStation Plus</option>
+<option value="gift_card">بطاقة رقمية</option>
+<option value="other">أخرى</option>
+</select>
+
+<div id="psplusTierField" hidden>
+<label>نوع اشتراك PlayStation Plus</label>
+<select id="psplusTier">
+<option value="">اختر نوع الاشتراك</option>
+<option value="essential">PS Plus Essential</option>
+<option value="extra">PS Plus Extra</option>
+<option value="deluxe">PS Plus Deluxe</option>
+</select>
+</div>
+
+<label>صورة المنتج</label>
+<input id="photo" type="file" accept="image/*">
+<label>شعار اللعبة الأصلي (PNG شفاف) — اختياري</label>
+<input id="gameLogo" type="file" accept="image/png,image/webp,image/*">
+<button onclick="addProduct()">إضافة المنتج</button>
+</section>
+
+<section class="card">
+<h2>المنتجات الحالية وإدارة الخصومات</h2>
+<div id="products">جاري التحميل...</div>
+</section>
+<button class="secondary" onclick="logout()">تسجيل خروج</button>
+</div>
+</main>
+
+<script>
+const SUPABASE_URL="https://miiuhfafabjwtiirirpk.supabase.co";
+const SUPABASE_KEY="sb_publishable_bhRWwfsgSTnU0YB7xUWywA_6LiL5qPh";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const OWNER_EMAIL="mitabood@gmail.com";
+
+function message(t){
+ document.getElementById("status").textContent=t;
+}
+function owner(user){
+ return user && user.email && user.email.toLowerCase()===OWNER_EMAIL.toLowerCase();
+}
+
+async function login(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){message("تعذر الدخول: "+error.message);return}
+ if(!owner(data.user)){
+  await db.auth.signOut();
+  message("هذا الحساب غير مخوّل لإدارة المتجر");
+  return;
+ }
+ await showDashboard();
+}
+
+
+let orderNotificationChannel = null;
+const notifiedOrderIds = new Set();
+let orderSoundContext = null;
+
+function vapidKeyBytes(base64String) {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding)
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+}
+
+async function enableOrderNotifications(){
+  const status = document.getElementById("notificationStatus");
+
+  try {
+    if (!("serviceWorker" in navigator) ||
+        !("PushManager" in window) ||
+        !("Notification" in window)) {
+      status.textContent = "المتصفح لا يدعم Push Notifications";
+      return;
+    }
+
+    const permission = await Notification.requestPermission();
+
+    if(permission !== "granted"){
+      status.textContent = "يرجى السماح بالإشعارات من إعدادات المتصفح";
+      return;
+    }
+
+    status.textContent = "جاري تسجيل هاتفك...";
+
+    const registration = await navigator.serviceWorker.register("./sw.js");
+    await navigator.serviceWorker.ready;
+
+    let subscription = await registration.pushManager.getSubscription();
+
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: vapidKeyBytes(
+          "BFSPkdtw2p0mXBe-At0ojPeITfdeLjCmnoEVjyAYNpR45k1V6mZBmWSZ2cXBfxIJbiHQoSrMWvuBtjDQBtd0LUY"
+        )
+      });
+    }
+
+    const { error } = await db
+      .from("admin_push_subscriptions")
+      .upsert({
+        endpoint: subscription.endpoint,
+        subscription: subscription.toJSON()
+      }, { onConflict: "endpoint" });
+
+    if (error) throw error;
+
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if(AudioContextClass){
+        orderSoundContext = new AudioContextClass();
+        await orderSoundContext.resume();
+      }
+    } catch(e) {}
+
+    document.getElementById("enableOrderNotifications").textContent =
+      "🔔 الإشعارات مفعّلة";
+
+    status.textContent = "✅ تم تسجيل هاتفك لاستقبال الإشعارات";
+
+    startOrderRealtime();
+
+  } catch(error) {
+    console.error("Push registration error:", error);
+    status.textContent = "تعذر التسجيل: " + (error.message || error);
+  }
+}
+
+function playOrderAlert(){
+  if(!orderSoundContext) return;
+  try {
+    const oscillator = orderSoundContext.createOscillator();
+    const gain = orderSoundContext.createGain();
+    oscillator.connect(gain);
+    gain.connect(orderSoundContext.destination);
+    oscillator.frequency.value = 880;
+    gain.gain.value = 0.12;
+    oscillator.start();
+    oscillator.stop(orderSoundContext.currentTime + 0.22);
+  } catch(e) {}
+}
+
+function startOrderRealtime(){
+  if(orderNotificationChannel) return;
+
+  orderNotificationChannel = db
+    .channel("levelup-admin-new-orders")
+    .on(
+      "postgres_changes",
+      {event:"INSERT", schema:"public", table:"orders"},
+      payload => {
+        const order = payload.new;
+        if(!order || !order.id || notifiedOrderIds.has(order.id)) return;
+
+        notifiedOrderIds.add(order.id);
+
+        const number = order.order_number || order.id;
+        const total = Number(order.total || 0).toFixed(2);
+
+        if(Notification.permission === "granted"){
+          const notification = new Notification("🔔 طلب جديد — LEVEL UP", {
+            body: "طلب رقم: " + number + "\nالإجمالي: " + total + " " + (order.currency || "JOD"),
+            tag: "levelup-order-" + order.id,
+            icon: "assets/level-up-store-logo-transparent.png"
+          });
+
+          notification.onclick = () => {
+            window.focus();
+            notification.close();
+          };
+        }
+
+        playOrderAlert();
+        loadOrders();
+      }
+    )
+    .subscribe(status => {
+      const node = document.getElementById("notificationStatus");
+      if(!node) return;
+
+      if(status === "SUBSCRIBED"){
+        node.textContent = "🟢 متصل — بانتظار الطلبات الجديدة";
+      } else if(status === "CHANNEL_ERROR" || status === "TIMED_OUT"){
+        node.textContent = "⚠️ تعذر الاتصال بإشعارات الطلبات. افحص Realtime في Supabase.";
+      }
+    });
+}
+
+document.getElementById("enableOrderNotifications")
+  .addEventListener("click", enableOrderNotifications);
+
+async function showDashboard(){
+ const {data}=await db.auth.getSession();
+ if(!data.session || !owner(data.session.user)){
+  document.getElementById("login").hidden=false;
+  document.getElementById("dashboard").hidden=true;
+  return;
+ }
+ document.getElementById("login").hidden=true;
+ document.getElementById("dashboard").hidden=false;
+ message("تم تسجيل الدخول");
+ await loadProducts();
+ await loadOrders();
+}
+
+async function logout(){
+ if(orderNotificationChannel){
+  await db.removeChannel(orderNotificationChannel);
+  orderNotificationChannel = null;
+ }
+ await db.auth.signOut();
+ location.reload();
+}
+
+function togglePSPlusTier(){
+ const isPSPlus=document.getElementById("type").value==="psplus";
+ document.getElementById("psplusTierField").hidden=!isPSPlus;
+ if(!isPSPlus) document.getElementById("psplusTier").value="";
+}
+
+document.getElementById("type").addEventListener("change",togglePSPlusTier);
+
+
+function getYouTubeVideoId(value){
+ try{
+  const url=new URL(String(value||"").trim());
+  const host=url.hostname.toLowerCase().replace(/^www\./,"");
+  let id="";
+  if(host==="youtu.be") id=url.pathname.split("/").filter(Boolean)[0]||"";
+  else if(["youtube.com","m.youtube.com","music.youtube.com"].includes(host)){
+   if(url.pathname==="/watch") id=url.searchParams.get("v")||"";
+   else if(/^\/(embed|shorts)\//.test(url.pathname)) id=url.pathname.split("/")[2]||"";
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id)?id:null;
+ }catch(e){return null}
+}
+
+async function addProduct(){
+ const name=document.getElementById("name").value.trim();
+ const price=Number(document.getElementById("price").value);
+ if(!name || !Number.isFinite(price) || price<0){
+  message("أدخل اسم المنتج وسعراً صحيحاً");
+  return;
+ }
+ const videoUrl=document.getElementById("videoUrl").value.trim();
+ if(videoUrl && !getYouTubeVideoId(videoUrl)){
+  message("رابط YouTube غير صحيح");
+  return;
+ }
+ const file=document.getElementById("photo").files[0];
+ const logoFile=document.getElementById("gameLogo").files[0];
+ let image_url=null;
+ let game_logo_url=null;
+
+ if(logoFile){
+  const ext=(logoFile.name.split(".").pop()||"png").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const path="game-logos/"+Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
+  const {error:logoError}=await db.storage.from("product-images").upload(path,logoFile,{upsert:false});
+  if(logoError){message("خطأ رفع شعار اللعبة: "+logoError.message);return}
+  game_logo_url=db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+ }
+
+ if(file){
+  const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const path=Date.now()+"-"+Math.random().toString(36).slice(2)+"."+ext;
+  const {error:uploadError}=await db.storage.from("product-images").upload(path,file,{upsert:false});
+  if(uploadError){message("خطأ رفع الصورة: "+uploadError.message);return}
+  const {data:urlData}=db.storage.from("product-images").getPublicUrl(path);
+  image_url=urlData.publicUrl;
+ }
+ const {error}=await db.from("products").insert({
+  name,
+  description:document.getElementById("description").value,
+  price,
+  category:document.getElementById("category").value||"Xbox Games",
+  product_type:document.getElementById("type").value,
+  psplus_tier:document.getElementById("type").value==="psplus"
+    ? document.getElementById("psplusTier").value || null
+    : null,
+  image_url,
+  game_logo_url,
+  video_url:videoUrl||null,
+  is_active:true
+ });
+ if(error){message("خطأ إضافة المنتج: "+error.message);return}
+ message("تمت إضافة المنتج بنجاح");
+ ["name","description","price","category","photo","gameLogo","videoUrl"].forEach(id=>{
+  document.getElementById(id).value="";
+ });
+ await loadProducts();
+}
+
+function toLocalDateTime(value){
+ if(!value)return "";
+ const d=new Date(value);
+ if(Number.isNaN(d.getTime()))return "";
+ const pad=n=>String(n).padStart(2,"0");
+ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+
+ "T"+pad(d.getHours())+":"+pad(d.getMinutes());
+}
+
+async function loadProducts(){
+ const {data,error}=await db.from("products")
+  .select("*").order("created_at",{ascending:false});
+
+ if(error){
+  document.getElementById("products").textContent="خطأ تحميل المنتجات: "+error.message;
+  return;
+ }
+
+ const box=document.getElementById("products");
+ box.innerHTML="";
+
+ (data||[]).forEach(p=>{
+  const item=document.createElement("div");
+  item.className="product";
+
+  const title=document.createElement("strong");
+  title.textContent=p.name+" — "+p.price+" د.أ";
+
+const productImage=document.createElement("img");
+productImage.src=p.image_url || "";
+productImage.alt=p.name;
+productImage.style.width="100%";
+productImage.style.height="120px";
+productImage.style.objectFit="contain";
+productImage.style.borderRadius="10px";
+productImage.style.marginBottom="10px";
+productImage.style.background="#222";
+productImage.style.display=p.image_url?"block":"none";
+  
+  const info=document.createElement("small");
+  info.textContent=" | "+(p.is_active?"ظاهر للزبائن":"مخفي")+" | "+(p.in_stock===false?"نفدت الكمية":"متوفر");
+
+  const stock=document.createElement("button");
+  stock.className="secondary";
+  stock.textContent=p.in_stock===false?"إعادة توفير المنتج":"تحديد كنفدت الكمية";
+  stock.onclick=()=>setProductStock(p.id,p.in_stock===false);
+
+  const toggle=document.createElement("button");
+  toggle.className="secondary";
+  toggle.textContent=p.is_active?"إخفاء المنتج":"إظهار المنتج";
+  toggle.onclick=()=>toggleProduct(p.id,!p.is_active);
+
+  const del=document.createElement("button");
+  del.textContent="حذف المنتج";
+  del.onclick=()=>deleteProduct(p.id);
+const edit=document.createElement("button");
+edit.className="secondary";
+edit.textContent="تعديل المنتج";
+edit.onclick=()=>editProduct(p);
+  const discount=document.createElement("div");
+  discount.className="discount-box";
+
+  const heading=document.createElement("h3");
+  heading.textContent="إدارة الخصم";
+
+  const priceLabel=document.createElement("label");
+  priceLabel.textContent="سعر الخصم بالدينار";
+
+  const discountPrice=document.createElement("input");
+  discountPrice.type="number";
+  discountPrice.step="0.01";
+  discountPrice.min="0";
+  discountPrice.placeholder="مثال: 15";
+  discountPrice.value=p.discount_price??"";
+
+  const dateLabel=document.createElement("label");
+  dateLabel.textContent="تاريخ ووقت انتهاء الخصم";
+
+  const endDate=document.createElement("input");
+  endDate.type="datetime-local";
+  endDate.value=toLocalDateTime(p.discount_ends_at);
+
+  const activeLabel=document.createElement("label");
+  activeLabel.style.display="flex";
+  activeLabel.style.alignItems="center";
+  activeLabel.style.gap="8px";
+
+  const active=document.createElement("input");
+  active.type="checkbox";
+  active.style.width="auto";
+  active.checked=!!p.discount_active;
+
+  const activeText=document.createElement("span");
+  activeText.textContent="تفعيل الخصم";
+
+  activeLabel.append(active,activeText);
+
+  const save=document.createElement("button");
+  save.textContent="حفظ إعدادات الخصم";
+  save.onclick=()=>saveDiscount(
+   p.id,
+   Number(p.price),
+   discountPrice.value,
+   endDate.value,
+   active.checked
+  );
+
+  const discountStatus=document.createElement("div");
+  discountStatus.className="discount-status";
+
+  const isCurrent=!!p.discount_active &&
+   p.discount_price!==null &&
+   p.discount_ends_at &&
+   new Date(p.discount_ends_at).getTime()>Date.now();
+
+  discountStatus.textContent=isCurrent
+   ?"الخصم مفعّل حالياً: "+p.discount_price+" د.أ"
+   :(p.discount_active?"الخصم منتهي أو بياناته غير مكتملة":"لا يوجد خصم مفعّل");
+
+  discount.append(
+   heading,priceLabel,discountPrice,
+   dateLabel,endDate,activeLabel,save,discountStatus
+  );
+
+  
+const discountToggle=document.createElement("button");
+discountToggle.className="secondary";
+discountToggle.textContent="إدارة الخصم ▼";
+
+discount.style.display="none";
+
+discountToggle.onclick=()=>{
+  const isHidden=discount.style.display==="none";
+  discount.style.display=isHidden?"block":"none";
+  discountToggle.textContent=isHidden
+    ?"إخفاء إدارة الخصم ▲"
+    :"إدارة الخصم ▼";
+};
+
+item.append(productImage,title,info,toggle,stock,del,edit,discountToggle,discount);
+  
+  box.appendChild(item);
+ });
+
+ if(!data || !data.length)box.textContent="لا توجد منتجات حالياً";
+}
+async function editProduct(p){
+  const name=prompt("اسم المنتج:",p.name);
+  if(name===null)return;
+
+  const description=prompt("وصف المنتج:",p.description||"");
+  if(description===null)return;
+
+  const price=prompt("السعر بالدينار:",p.price);
+  if(price===null)return;
+
+  const category=prompt("القسم:",p.category||"");
+  if(category===null)return;
+
+  const videoUrl=prompt("رابط YouTube (اتركه فارغاً لإزالة الفيديو):",p.video_url||"");
+  if(videoUrl===null)return;
+  if(videoUrl.trim() && !getYouTubeVideoId(videoUrl)){
+    message("رابط YouTube غير صحيح");
+    return;
+  }
+
+  const productType=prompt(
+    "نوع المنتج:\nshared_account\npersonal_account\nsubscription\npsplus\ngift_card\nother",
+    p.product_type||"other"
+  );
+  if(productType===null)return;
+
+  let psplusTier=null;
+  if(productType==="psplus"){
+    psplusTier=prompt(
+      "نوع الاشتراك:\nessential\nextra\ndeluxe",
+      p.psplus_tier||"essential"
+    );
+    if(psplusTier===null)return;
+    psplusTier=psplusTier.trim().toLowerCase();
+    if(!["essential","extra","deluxe"].includes(psplusTier)){
+      message("نوع PlayStation Plus غير صحيح");
+      return;
+    }
+  }
+
+  if(!name.trim()||!Number.isFinite(Number(price))||Number(price)<0){
+    message("تأكد من اسم المنتج والسعر");
+    return;
+  }
+
+  let image_url=p.image_url;
+  let game_logo_url=p.game_logo_url||"";
+
+  if(confirm("هل تريد تغيير شعار اللعبة؟\nموافق: إدخال رابط شعار جديد\nإلغاء: إبقاء الشعار الحالي")){
+    const logoUrl=prompt("ضع رابط شعار اللعبة PNG الشفاف:",game_logo_url);
+    if(logoUrl===null)return;
+    game_logo_url=logoUrl.trim();
+  }
+
+  if(confirm("هل تريد تغيير صورة المنتج؟")){
+    
+
+const photo=document.createElement("input");
+photo.type="file";
+photo.accept="image/*";
+photo.style.cssText="position:fixed;bottom:20px;left:5%;width:90%;height:55px;z-index:999999;background:#fff;color:#000;padding:12px;border-radius:10px;";
+
+document.body.appendChild(photo);
+
+message("اضغط زر اختيار ملف لاختيار صورة المنتج");
+
+const file=await new Promise(resolve=>{
+  photo.addEventListener("change",()=>{
+    const selected=photo.files[0] || null;
+    photo.remove();
+    resolve(selected);
+  },{once:true});
+
+  photo.addEventListener("cancel",()=>{
+    photo.remove();
+    resolve(null);
+  },{once:true});
+});
+   
+   
+    if(file){
+      const ext=(file.name.split(".").pop()||"jpg")
+        .toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+
+      const path=Date.now()+"-"+Math.random()
+        .toString(36).slice(2,8)+"."+ext;
+
+      const {error:uploadError}=await db.storage
+        .from("product-images").upload(path,file);
+
+      if(uploadError){
+        message("خطأ رفع الصورة: "+uploadError.message);
+        return;
+      }
+
+      const {data:urlData}=db.storage
+        .from("product-images").getPublicUrl(path);
+
+      image_url=urlData.publicUrl;
+    }
+  }
+
+  const {error}=await db.from("products").update({
+    name:name.trim(),
+    description:description.trim(),
+    price:Number(price),
+    category:category.trim(),
+    product_type:productType,
+    psplus_tier:psplusTier,
+    image_url:image_url,
+    game_logo_url:game_logo_url||null,
+    video_url:videoUrl.trim()||null
+  }).eq("id",p.id);
+
+  if(error){
+    message("فشل تعديل المنتج: "+error.message);
+    return;
+  }
+
+  message("تم تعديل المنتج بنجاح");
+  await loadProducts();
+}
+async function saveDiscount(id,originalPrice,priceValue,endValue,isActive){
+ const discountPrice=priceValue.trim()===""?null:Number(priceValue);
+ let endsAt=null;
+
+ if(isActive){
+  if(discountPrice===null || !Number.isFinite(discountPrice) ||
+     discountPrice<=0 || discountPrice>=originalPrice){
+   message("سعر الخصم لازم يكون أقل من السعر الأصلي وأكبر من صفر");
+   return;
+  }
+
+  if(!endValue){
+   message("حدد تاريخ ووقت انتهاء الخصم");
+   return;
+  }
+
+  const endDate=new Date(endValue);
+  if(Number.isNaN(endDate.getTime()) || endDate.getTime()<=Date.now()){
+   message("تاريخ انتهاء الخصم لازم يكون بالمستقبل");
+   return;
+  }
+
+  endsAt=endDate.toISOString();
+ }else{
+  if(discountPrice!==null &&
+     (!Number.isFinite(discountPrice) || discountPrice<=0 ||
+      discountPrice>=originalPrice)){
+   message("سعر الخصم لازم يكون أقل من السعر الأصلي وأكبر من صفر");
+   return;
+  }
+
+  if(endValue){
+   const endDate=new Date(endValue);
+   if(!Number.isNaN(endDate.getTime()))endsAt=endDate.toISOString();
+  }
+ }
+
+ const {error}=await db.from("products").update({
+  discount_price:discountPrice,
+  discount_ends_at:endsAt,
+  discount_active:isActive
+ }).eq("id",id);
+
+ if(error){
+  message("خطأ حفظ الخصم: "+error.message);
+  return;
+ }
+
+ message(isActive?"تم حفظ وتفعيل الخصم بنجاح":"تم حفظ إعدادات الخصم وإيقافه");
+ await loadProducts();
+}
+
+async function setProductStock(id,inStock){
+ const {error}=await db.from("products")
+  .update({in_stock:inStock}).eq("id",id);
+
+ if(error){
+  message("تعذر تغيير حالة التوفر: "+error.message);
+  return;
+ }
+
+ message(inStock?"تمت إعادة توفير المنتج":"تم وضع المنتج كنفدت الكمية");
+ await loadProducts();
+}
+
+async function toggleProduct(id,active){
+ const {error}=await db.from("products").update({is_active:active}).eq("id",id);
+ if(error){message("خطأ: "+error.message);return}
+ await loadProducts();
+}
+
+async function deleteProduct(id){
+ if(!confirm("متأكد إنك بدك تحذف المنتج؟"))return;
+ const {error}=await db.from("products").delete().eq("id",id);
+ if(error){message("خطأ: "+error.message);return}
+ message("تم حذف المنتج");
+ await loadProducts();
+}
+
+async function loadOrders(){
+ const box=document.getElementById("orders");
+ box.textContent="جاري تحميل الطلبات...";
+
+ const {data:orders,error}=await db
+  .from("orders")
+  .select("*")
+  .order("created_at",{ascending:false});
+
+ if(error){
+  box.textContent="خطأ تحميل الطلبات: "+error.message;
+  return;
+ }
+
+ if(!orders||!orders.length){
+  box.textContent="لا توجد طلبات حالياً";
+  return;
+ }
+
+ box.innerHTML="";
+
+ for(const order of orders){
+  const card=document.createElement("div");
+  card.className="card";
+
+  const title=document.createElement("h3");
+  title.textContent="طلب رقم: "+order.order_number;
+
+  const details=document.createElement("pre");
+
+  const itemLines=(Array.isArray(order.items)?order.items:[]).map((p,i)=>[
+   (i+1)+". "+(p.name||"منتج"),
+   "الكمية: "+(p.qty||1),
+   "السعر: "+Number(p.price||0).toFixed(2)+" JOD",
+   p.customer_email?"الإيميل: "+p.customer_email:""
+  ].filter(Boolean).join(" | ")).join("\n");
+
+  details.textContent=[
+   "الزبون: "+(order.customer_name||"غير مسجل"),
+   "الهاتف: "+(order.customer_phone||"غير مسجل"),
+   "ملاحظات: "+(order.customer_note||"لا يوجد"),
+   "",
+   "المنتجات:",
+   itemLines,
+   "",
+   "الإجمالي: "+Number(order.total||0).toFixed(2)+" "+(order.currency||"JOD"),
+   "طريقة الدفع: "+(order.payment_method||"غير محددة"),
+   "الحالة: "+order.status,
+   "تاريخ الطلب: "+(order.created_at?new Date(order.created_at).toLocaleString("ar-JO",{timeZone:"Asia/Amman"}):"")
+  ].join("\n");
+
+  const proofBox=document.createElement("div");
+  proofBox.style.margin="10px 0";
+  proofBox.textContent="لا يوجد إثبات دفع";
+
+  if(order.payment_proof_path){
+   const {data,error}=await db.storage
+    .from("payment-proofs")
+    .createSignedUrl(order.payment_proof_path,3600);
+
+   if(!error&&data?.signedUrl){
+    const link=document.createElement("a");
+    link.href=data.signedUrl;
+    link.target="_blank";
+    link.rel="noopener noreferrer";
+    link.textContent="📷 مشاهدة إثبات الدفع";
+    link.style.color="#65dcff";
+    proofBox.textContent="";
+    proofBox.appendChild(link);
+   }
+  }
+
+  const invoiceButton=document.createElement("button");
+  invoiceButton.textContent=order.invoice_number?
+   "📄 مشاركة الفاتورة مرة أخرى":
+   "✅ تم التسليم وإصدار الفاتورة";
+  invoiceButton.style.background="#6544a8";
+  invoiceButton.onclick=()=>issueInvoice(order.id);
+
+  const deleteButton=document.createElement("button");
+  deleteButton.textContent="🗑️ حذف هذا الطلب";
+  deleteButton.style.background="#8b0000";
+  deleteButton.onclick=()=>deleteOrder(order.id,order.order_number);
+
+  card.append(title,details,proofBox,invoiceButton,deleteButton);
+  box.appendChild(card);
+ }
+}
+
+function invoiceEscape(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+ }[c]));
+}
+
+async function issueInvoice(orderId){
+ const {data:sessionData}=await db.auth.getSession();
+ if(!sessionData.session||!owner(sessionData.session.user)){
+  message("غير مصرح لك بإصدار الفواتير");
+  return;
+ }
+
+ message("جاري تجهيز الفاتورة...");
+
+ const {data:current,error:readError}=await db
+  .from("orders").select("*").eq("id",orderId).single();
+
+ if(readError||!current){
+  message("تعذر قراءة الطلب: "+(readError?.message||""));
+  return;
+ }
+
+ const invoiceNumber=current.invoice_number||
+  "LU-INV-"+String(current.order_number).padStart(6,"0");
+ const now=new Date().toISOString();
+
+ const {data:order,error:updateError}=await db
+  .from("orders")
+  .update({
+   status:"delivered",
+   delivered_at:current.delivered_at||now,
+   invoice_number:invoiceNumber,
+   invoice_issued_at:current.invoice_issued_at||now
+  })
+  .eq("id",orderId)
+  .select("*")
+  .single();
+
+ if(updateError||!order){
+  message("فشل تحديث الطلب: "+(updateError?.message||""));
+  return;
+ }
+
+ try{
+  if(typeof html2canvas!=="function"||!window.jspdf||!window.jspdf.jsPDF){
+   message("مكتبات إنشاء الفاتورة لم يتم تحميلها. تحقق من الإنترنت.");
+   return;
+  }
+
+  const items=Array.isArray(order.items)?order.items:[];
+  const rows=items.map((p,i)=>`
+   <tr>
+    <td>${i+1}</td>
+    <td>${invoiceEscape(p.name||"منتج")}
+     <div style="font-size:12px;color:#555">
+      ${p.purchase_method==="account"?"إضافة على حسابي":p.purchase_method==="subscription"?"اشتراك":"حساب جديد"}
+      ${p.customer_email?" — "+invoiceEscape(p.customer_email):""}
+     </div>
+    </td>
+    <td>${Number(p.qty||1)}</td>
+    <td>${Number(p.price||0).toFixed(2)} JOD</td>
+    <td>${(Number(p.price||0)*Number(p.qty||1)).toFixed(2)} JOD</td>
+   </tr>`).join("");
+
+  const invoice=document.createElement("div");
+  invoice.dir="ltr";
+  invoice.style.cssText="width:720px;min-width:720px;max-width:720px;min-height:0;padding:18px;background:#fff;color:#171522;font-family:Arial,sans-serif;box-sizing:border-box;position:relative;margin:0;overflow:visible;";
+
+  const orderDate=new Date(order.created_at).toLocaleString("ar-JO",{timeZone:"Asia/Amman"});
+  const deliveryDate=new Date(order.delivered_at).toLocaleString("ar-JO",{timeZone:"Asia/Amman"});
+  const paymentMethod=invoiceEscape(order.payment_method||"CliQ");
+  const customerNote=order.customer_note?
+   `<div style="margin-top:12px;color:#596174;font-size:13px">ملاحظات: ${invoiceEscape(order.customer_note)}</div>`:"";
+
+  invoice.innerHTML=`
+   <div style="direction:rtl;background:#fff;color:#202033;font-family:Arial,sans-serif;min-height:964px;display:flex;flex-direction:column;">
+
+    <div style="background:linear-gradient(120deg,#171329,#302052,#17445a);padding:20px 26px 17px;color:#fff;border-radius:0 0 18px 18px">
+     <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+       <div style="font-size:31px;font-weight:900;letter-spacing:1px">LEVEL UP</div>
+       <div style="font-size:15px;letter-spacing:4px;color:#8deaff;margin-top:3px">STORE</div>
+      </div>
+      <div style="text-align:left;border:1px solid #8b79b9;border-radius:12px;padding:12px 16px">
+       <div style="font-size:12px;color:#c8c1df">DOCUMENT</div>
+       <div style="font-size:17px;font-weight:bold;margin-top:5px">SALES INVOICE</div>
+      </div>
+     </div>
+     <div style="height:3px;background:linear-gradient(90deg,#65e4ff,#a78bfa,#fff);margin-top:14px"></div>
+     <div style="font-size:22px;font-weight:bold;margin-top:13px">فاتورة مبيعات</div>
+     <div style="font-size:13px;color:#d8d5e9;margin-top:5px">شكراً لاختيارك LEVEL UP STORE</div>
+    </div>
+
+    <div style="padding:16px 24px 20px;flex:1;display:flex;flex-direction:column;">
+
+     <div style="display:flex;justify-content:space-between;gap:15px;margin-bottom:14px">
+      <div style="flex:1;background:#f5f2fb;border:1px solid #e4dcf4;border-radius:11px;padding:10px">
+       <div style="font-size:12px;color:#77708d">رقم الفاتورة</div>
+       <div style="font-size:19px;font-weight:900;color:#493477;margin-top:7px">${invoiceEscape(invoiceNumber)}</div>
+       <div style="font-size:13px;margin-top:12px;color:#555">رقم الطلب: ${invoiceEscape(order.order_number)}</div>
+      </div>
+      <div style="flex:1;background:#effaff;border:1px solid #d3eff8;border-radius:11px;padding:10px">
+       <div style="font-size:13px;font-weight:bold;color:#147c99">بيانات العميل</div>
+       <div style="font-size:17px;font-weight:bold;margin-top:9px">${invoiceEscape(order.customer_name||"—")}</div>
+       <div style="font-size:14px;margin-top:6px;color:#52616b">${invoiceEscape(order.customer_phone||"—")}</div>
+      </div>
+     </div>
+
+     <div style="background:#fafafd;border:1px solid #e9e7ef;border-radius:10px;padding:10px;margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:9px">
+       <span style="color:#777">تاريخ الطلب</span><strong>${orderDate}</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:12px">
+       <span style="color:#777">تاريخ التسليم</span><strong>${deliveryDate}</strong>
+      </div>
+      ${customerNote}
+     </div>
+
+     <div style="font-size:17px;font-weight:900;color:#302052;margin-bottom:12px">تفاصيل المشتريات</div>
+
+     <table style="width:100%;border-collapse:collapse;font-size:13px;text-align:center">
+      <thead>
+       <tr style="background:#29213f;color:#fff">
+        <th style="padding:8px 6px">#</th>
+        <th style="padding:8px 6px;text-align:right">المنتج</th>
+        <th style="padding:8px 6px">الكمية</th>
+        <th style="padding:8px 6px">السعر</th>
+        <th style="padding:8px 6px">الإجمالي</th>
+       </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+     </table>
+
+     <div style="margin-top:14px;margin-right:auto;width:290px;background:#f3f0f9;border:1px solid #e1d8f0;border-radius:11px;padding:12px">
+      <div style="font-size:13px;color:#686078">الإجمالي النهائي</div>
+      <div style="font-size:29px;font-weight:900;color:#493477;margin-top:8px">${Number(order.total||0).toFixed(2)} <span style="font-size:16px">JOD</span></div>
+     </div>
+
+     <div style="margin-top:14px;border:2px solid #168b79;background:#effbf7;border-radius:11px;padding:10px;text-align:center">
+      <div style="font-size:12px;color:#397a6e">حالة الدفع</div>
+      <div style="font-size:21px;font-weight:900;color:#08775e;margin-top:7px">✓ مدفوع بالكامل</div>
+     </div>
+
+     <div style="margin-top:auto;padding-top:18px;text-align:center;border-top:1px solid #e5e2ed;">
+      <div style="font-size:16px;font-weight:900;color:#39265d">LEVEL UP STORE</div>
+      <div style="font-size:12px;color:#1599b7;margin-top:6px">YOUR NEXT LEVEL STARTS HERE</div>
+      <div style="font-size:11px;color:#999;margin-top:12px">هذه الفاتورة صادرة إلكترونياً من LEVEL UP STORE</div>
+     </div>
+
+    </div>
+   </div>`;
+  invoice.style.cssText+=";position:fixed;left:0;right:auto;top:0;margin:0;z-index:2147483647;display:block;visibility:visible;transform:none;";
+  document.body.appendChild(invoice);
+
+  let pdfBlob;
+  try{
+   await document.fonts.ready;
+
+   if(typeof html2canvas!=="function")
+    throw new Error("مكتبة التقاط الفاتورة لم يتم تحميلها.");
+
+   if(!window.jspdf||!window.jspdf.jsPDF)
+    throw new Error("مكتبة PDF لم يتم تحميلها.");
+
+   const canvas=await html2canvas(invoice,{
+    scale:2,
+    width:720,
+    windowWidth:720,
+    x:0,
+    y:0,
+    scrollX:0,
+    scrollY:0,
+    backgroundColor:"#ffffff",
+    useCORS:true,
+    logging:false
+   });
+
+   if(!canvas.width||!canvas.height)
+    throw new Error("تعذر التقاط محتوى الفاتورة.");
+
+   const {jsPDF}=window.jspdf;
+   const pdf=new jsPDF({
+    orientation:"portrait",
+    unit:"mm",
+    format:"a4",
+    compress:true
+   });
+
+   const pageWidth=210;
+   const pageHeight=297;
+   const margin=8;
+   const usableWidth=pageWidth-margin*2;
+   const usableHeight=pageHeight-margin*2;
+
+   const scale=Math.min(
+    usableWidth/canvas.width,
+    usableHeight/canvas.height
+   );
+
+   const imageWidth=canvas.width*scale;
+   const imageHeight=canvas.height*scale;
+   const x=(pageWidth-imageWidth)/2;
+   const y=(pageHeight-imageHeight)/2;
+
+   pdf.addImage(
+    canvas.toDataURL("image/jpeg",0.96),
+    "JPEG",x,y,imageWidth,imageHeight,undefined,"FAST"
+   );
+
+   pdfBlob=pdf.output("blob");
+
+  }finally{
+   invoice.remove();
+  }
+
+  const file=new File([pdfBlob],"فاتورة LEVEL UP STORE.pdf",{type:"application/pdf"});
+  const shareText="فاتورة LEVEL UP STORE رقم "+invoiceNumber+
+   " — مدفوع بالكامل. شكراً لثقتك بنا.";
+
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+   await navigator.share({files:[file],title:"فاتورة LEVEL UP STORE",text:shareText});
+   message("تم تجهيز الفاتورة وفتح قائمة المشاركة");
+  }else{
+   const url=URL.createObjectURL(pdfBlob);
+   const a=document.createElement("a");
+   a.href=url;
+   a.download="فاتورة LEVEL UP STORE.pdf";
+   document.body.appendChild(a);
+   a.click();
+   a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+
+   const phone=(order.customer_phone||"").replace(/[^0-9]/g,"");
+   const jordanPhone=phone.startsWith("0")?"962"+phone.slice(1):phone;
+   if(jordanPhone){
+    window.open("https://wa.me/"+jordanPhone+"?text="+encodeURIComponent(shareText),"_blank");
+   }
+   message("تم تنزيل الفاتورة. أرفق ملف PDF في محادثة الزبون.");
+  }
+
+  await loadOrders();
+
+ }catch(e){
+  console.error("Invoice error:",e);
+  message("تم تحديث حالة الطلب، لكن تعذر تجهيز PDF: "+e.message);
+  await loadOrders();
+ }
+}
+
+
+async function deleteOrder(id, number){
+  if(!confirm("متأكد من حذف الطلب رقم " + number + "؟")) return;
+
+  try {
+    const {data, error} = await db
+      .from("orders")
+      .delete()
+      .eq("id", id)
+      .select("id");
+
+    if(error){
+      message("فشل الحذف: " + error.message);
+      return;
+    }
+
+    if(!data || data.length === 0){
+      message("لم يتم حذف الطلب. تحقق من صلاحيات الحذف في Supabase.");
+      return;
+    }
+
+    message("تم حذف الطلب بنجاح");
+    await loadOrders();
+  } catch(err) {
+    message("تعذر تنفيذ الحذف: " + (err.message || err));
+  }
+}
+
+async function deleteAllOrders(){
+  if(!confirm("تحذير: سيتم حذف جميع الطلبات نهائياً!")) return;
+
+  const confirmText = prompt("اكتب مسح للتأكيد");
+
+  if(confirmText !== "مسح"){
+    message("تم إلغاء العملية");
+    return;
+  }
+
+  const {data: orders, error: readError} =
+    await db.from("orders").select("id");
+
+  if(readError){
+    message("خطأ قراءة الطلبات: " + readError.message);
+    return;
+  }
+
+  if(!orders || orders.length === 0){
+    message("لا توجد طلبات");
+    return;
+  }
+
+  const ids = orders.map(o => o.id);
+
+  const {error} = await db
+    .from("orders")
+    .delete()
+    .in("id", ids);
+
+  if(error){
+    message("فشل حذف الطلبات: " + error.message);
+    return;
+  }
+
+  message("تم حذف جميع الطلبات");
+  await loadOrders();
+}
+ 
+db.auth.getSession().then(({data})=>{
+ if(data.session && owner(data.session.user))showDashboard();
+ else message("سجّل الدخول للمتابعة");
+});
+</script>
+</body>
+</html>
