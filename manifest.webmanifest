@@ -1,0 +1,22 @@
+{
+  "name": "LEVEL UP ADMIN",
+  "short_name": "LEVEL UP",
+  "description": "لوحة إدارة متجر LEVEL UP",
+  "start_url": "/level-up-admin/",
+  "scope": "/level-up-admin/",
+  "display": "standalone",
+  "background_color": "#090414",
+  "theme_color": "#090414",
+  "icons": [
+    {
+      "src": "/level-up-admin/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/level-up-admin/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
